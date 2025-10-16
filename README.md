@@ -60,11 +60,11 @@ GET token_count_test/_search
  "query": {
    "bool": {
      "must": [
-       { "match_phrase": { "title": "brown fox" } },
+       { "match_phrase": { "title": "wi-fi router" } },
        {
          "token_count": {
            "field": "title.length",
-           "text": "brown fox",
+           "text": "wi-fi router",
            "operator": "eq"
          }
        }
@@ -74,15 +74,81 @@ GET token_count_test/_search
 }
 ```
 
-The plugin translates token count queries into Lucene `IntPoint` range queries, so the following operators can be used:
+**Note:** For consistent scoring, it's recommended to use token count queries in a `filter` context rather than `must` context, as shown above.
 
+## Query Parameters
 
-- `eq`: `IntPoint.newExactQuery()`
-- `gt`: `IntPoint.newRangeQuery(count + 1, MAX_VALUE)`
-- `lt`: `IntPoint.newRangeQuery(MIN_VALUE, count - 1)`
-- `gte`: `IntPoint.newRangeQuery(count, MAX_VALUE)`
-- `lte`: `IntPoint.newRangeQuery(MIN_VALUE, count)`
+The `token_count` query supports the following parameters:
 
+- **`field`** (required): The token_count field to query against
+- **`text`** (required): The text to analyze for token counting
+- **`operator`** (optional, default: `eq`): The comparison operator to use:
+  - `eq`: Equal to the token count
+  - `gt`: Greater than the token count
+  - `lt`: Less than the token count
+  - `gte`: Greater than or equal to the token count
+  - `lte`: Less than or equal to the token count
+- **`analyzer`** (optional): The analyzer to use. If not specified, uses the analyzer from the parent field
+- **`enable_position_increments`** (optional, default: `true`): Whether to count token positions or raw tokens
+  - `true`: Counts positions (recommended). Properly handles synonyms and stop words
+  - `false`: Counts raw tokens (legacy behavior, not recommended)
+  - **Default behavior**: If not specified, the plugin automatically reads this setting from the field mapping. If the field is a `token_count` field, it uses the field's `enable_position_increments` setting. Otherwise, defaults to `true`
+  - You can explicitly set this parameter to override the field's setting
+
+### Example with `enable_position_increments`
+
+The plugin automatically reads the `enable_position_increments` setting from the field mapping. For example, if your field mapping has `enable_position_increments: false`:
+
+```json
+PUT my_index
+{
+  "mappings": {
+    "properties": {
+      "content": {
+        "type": "text",
+        "fields": {
+          "token_count": {
+            "type": "token_count",
+            "analyzer": "standard",
+            "enable_position_increments": false
+          }
+        }
+      }
+    }
+  }
+}
+```
+
+The query will automatically use the same setting from the field mapping:
+
+```json
+GET my_index/_search
+{
+  "query": {
+    "token_count": {
+      "field": "content.token_count",
+      "text": "search query text",
+      "operator": "eq"
+    }
+  }
+}
+```
+
+Or you can explicitly override it:
+
+```json
+GET my_index/_search
+{
+  "query": {
+    "token_count": {
+      "field": "content.token_count",
+      "text": "search query text",
+      "operator": "eq",
+      "enable_position_increments": true
+    }
+  }
+}
+```
 
 ## License
 
